@@ -1,0 +1,21 @@
+{
+  "name": "agent-toolkit",
+  "description": "Agent plugins in the open Agent Plugins format (agent-toolkit.org) for Claude Code, GitHub Copilot CLI and other agents.",
+  "owner": {
+    "name": "Eugene Kim"
+  },
+  "plugins": [
+    {
+      "name": "screen-recorder",
+      "source": "./plugins/screen-recorder",
+      "description": "Record your screen, microphone and computer sound to an MP4 file with ffmpeg. The agent can start, stop and check recordings.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "tags": [
+        "screen-recording",
+        "ffmpeg",
+        "video"
+      ]
+    }
+  ]
+}
