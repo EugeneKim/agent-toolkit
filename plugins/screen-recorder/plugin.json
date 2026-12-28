@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-toolkit.org/schemas/1.1.0/plugin.schema.json",
   "name": "screen-recorder",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Record your screen, microphone and computer sound to an MP4 file with ffmpeg. The agent can start, stop and check recordings.",
   "author": {
     "name": "Eugene Kim"

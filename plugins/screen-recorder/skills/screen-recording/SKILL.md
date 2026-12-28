@@ -7,6 +7,11 @@ compatibility: Requires ffmpeg. Works on Windows and Linux with X11.
 
 # Screen recording
 
+- **Preflight dependencies before starting**:
+  - Verify `ffmpeg` is available, or `FFMPEG_PATH` points to a valid executable.
+  - Verify `uv` is available; it starts the server and installs declared Python dependencies.
+  - On Linux, verify an X11 session and PulseAudio or PipeWire if audio is requested.
+  - If a tool reports a missing dependency, stop and give the user the specific installation step. Do not retry until it is resolved.
 - **Only record when the user asks.** Everything on screen and everything audible is captured, so remind them in one line to hide anything private first.
 - **Start** with `start_recording`:
   - Set `duration_seconds` only if the user gave a length. Otherwise the recording runs until it is stopped.
