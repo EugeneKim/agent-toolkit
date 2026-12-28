@@ -31,7 +31,14 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = "0.1.0"
+
+def plugin_version() -> str:
+    plugin_json = Path(__file__).resolve().parent.parent / "plugin.json"
+    with plugin_json.open(encoding="utf-8") as file:
+        return json.load(file)["version"]
+
+
+VERSION = plugin_version()
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 FPS = 30
 AUDIO_RATE = 48000
@@ -62,6 +69,29 @@ def find_ffmpeg() -> str:
             raise RecorderError(f"FFMPEG_PATH is set to {configured!r}, but no ffmpeg was found there.")
         raise RecorderError(f"ffmpeg was not found. {INSTALL_HINTS[sys.platform]}, then restart the agent.")
     return found
+
+
+def preflight_dependencies(mic_volume: int, system_volume: int) -> None:
+    if sys.platform == "win32" and system_volume:
+        try:
+            import soundcard  # noqa: F401
+        except ImportError as exc:
+            raise RecorderError(
+                "The SoundCard package is required for Windows computer sound. "
+                "Run the plugin with uv so it can install the declared dependency."
+            ) from exc
+
+    if sys.platform == "linux":
+        if not os.environ.get("DISPLAY"):
+            raise RecorderError("Screen recording requires an X11 session. Wayland is not supported.")
+        if mic_volume or system_volume:
+            pulse_available = os.environ.get("PULSE_SERVER") or shutil.which("pactl") or shutil.which("pulseaudio")
+            pipewire_available = shutil.which("pw-cli") or shutil.which("pipewire")
+            if not pulse_available and not pipewire_available:
+                raise RecorderError(
+                    "Screen recording needs PulseAudio or PipeWire for audio. "
+                    "Install and start one of them, or set mic_volume and system_volume to 0."
+                )
 
 
 def recordings_dir() -> Path:
@@ -314,8 +344,9 @@ class Recorder:
         system_volume = int_arg(args, "system_volume", 100, 0, MAX_VOLUME)
         region = region_arg(args.get("region"))
         output = output_arg(args.get("output_path"))
-        output.parent.mkdir(parents=True, exist_ok=True)
         ffmpeg = find_ffmpeg()
+        preflight_dependencies(mic_volume, system_volume)
+        output.parent.mkdir(parents=True, exist_ok=True)
 
         methods = capture_methods(ffmpeg, screen)
         for method in methods:
