@@ -57,8 +57,15 @@ class RecorderError(Exception):
 
 
 def run(args: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=15,
-                          stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    return subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=15,
+        stdin=subprocess.DEVNULL,
+        creationflags=NO_WINDOW,
+    )
 
 
 def find_ffmpeg() -> str:
@@ -66,8 +73,12 @@ def find_ffmpeg() -> str:
     found = shutil.which(configured or "ffmpeg")
     if not found:
         if configured:
-            raise RecorderError(f"FFMPEG_PATH is set to {configured!r}, but no ffmpeg was found there.")
-        raise RecorderError(f"ffmpeg was not found. {INSTALL_HINTS[sys.platform]}, then restart the agent.")
+            raise RecorderError(
+                f"FFMPEG_PATH is set to {configured!r}, but no ffmpeg was found there."
+            )
+        raise RecorderError(
+            f"ffmpeg was not found. {INSTALL_HINTS[sys.platform]}, then restart the agent."
+        )
     return found
 
 
@@ -83,9 +94,15 @@ def preflight_dependencies(mic_volume: int, system_volume: int) -> None:
 
     if sys.platform == "linux":
         if not os.environ.get("DISPLAY"):
-            raise RecorderError("Screen recording requires an X11 session. Wayland is not supported.")
+            raise RecorderError(
+                "Screen recording requires an X11 session. Wayland is not supported."
+            )
         if mic_volume or system_volume:
-            pulse_available = os.environ.get("PULSE_SERVER") or shutil.which("pactl") or shutil.which("pulseaudio")
+            pulse_available = (
+                os.environ.get("PULSE_SERVER")
+                or shutil.which("pactl")
+                or shutil.which("pulseaudio")
+            )
             pipewire_available = shutil.which("pw-cli") or shutil.which("pipewire")
             if not pulse_available and not pipewire_available:
                 raise RecorderError(
@@ -105,7 +122,12 @@ def recordings_dir() -> Path:
 # Video
 # ---------------------------------------------------------------------------
 
-def video_input(ffmpeg: str, method: str, screen: int, region: dict | None) -> tuple[list[str], list[str]]:
+def video_input(
+    ffmpeg: str,
+    method: str,
+    screen: int,
+    region: dict | None,
+) -> tuple[list[str], list[str]]:
     """Returns the ffmpeg input arguments and any filters needed to capture the screen."""
     x, y, w, h = (region[k] for k in ("x", "y", "width", "height")) if region else (0, 0, 0, 0)
 
@@ -113,7 +135,8 @@ def video_input(ffmpeg: str, method: str, screen: int, region: dict | None) -> t
         source = f"ddagrab=output_idx={screen}:framerate={FPS}:draw_mouse=1"
         if region:
             source += f":offset_x={x}:offset_y={y}:video_size={w}x{h}"
-        # settb: microsecond timestamps, so wall-clock stamping (see build_command) never repeats a value
+        # settb: microsecond timestamps, so wall-clock stamping
+        # (see build_command) never repeats a value
         return ["-f", "lavfi", "-i", source + ",hwdownload,format=bgra,settb=AVTB"], []
 
     if method == "gdigrab":  # older Windows capture: whole desktop, slower on big screens
@@ -125,7 +148,9 @@ def video_input(ffmpeg: str, method: str, screen: int, region: dict | None) -> t
     # Linux, X11 only
     display = os.environ.get("DISPLAY")
     if not display:
-        raise RecorderError("No X11 display found (DISPLAY is not set). Wayland sessions aren't supported.")
+        raise RecorderError(
+            "No X11 display found (DISPLAY is not set). Wayland sessions aren't supported."
+        )
     args = ["-f", "x11grab", "-framerate", str(FPS), "-draw_mouse", "1"]
     if region:
         return args + ["-video_size", f"{w}x{h}", "-i", f"{display}+{x},{y}"], []
@@ -172,9 +197,18 @@ class WindowsSystemAudio:
     def _stream(self) -> None:
         try:
             connection, _ = self.server.accept()  # ffmpeg connects while it opens its inputs
-            # Room for several seconds of sound, so a busy ffmpeg never makes the speakers' feed overflow.
-            connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8 * 1024 * 1024)
-            with connection, self.device.recorder(samplerate=AUDIO_RATE, channels=2, blocksize=960) as recorder:
+            # Room for several seconds of sound, so a busy ffmpeg never makes
+            # the speakers' feed overflow.
+            connection.setsockopt(
+                socket.SOL_SOCKET,
+                socket.SO_SNDBUF,
+                8 * 1024 * 1024,
+            )
+            with connection, self.device.recorder(
+                samplerate=AUDIO_RATE,
+                channels=2,
+                blocksize=960,
+            ) as recorder:
                 while not self.stopped.is_set():
                     connection.sendall(recorder.record(numframes=None).astype("<f4").tobytes())
         except OSError:
@@ -192,7 +226,18 @@ def default_windows_microphone(ffmpeg: str) -> str | None:
         import soundcard
         return soundcard.default_microphone().name
     except Exception:  # fall back to the first microphone ffmpeg can see
-        listing = run([ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"]).stderr
+        listing = run(
+            [
+                ffmpeg,
+                "-hide_banner",
+                "-list_devices",
+                "true",
+                "-f",
+                "dshow",
+                "-i",
+                "dummy",
+            ]
+        ).stderr
         match = re.search(r'"([^"]+)" \(audio\)', listing)
         return match[1] if match else None
 
@@ -213,7 +258,19 @@ def audio_inputs(ffmpeg: str, mic_volume: int, system_volume: int):
         if sys.platform == "win32":
             name = default_windows_microphone(ffmpeg)
             if name:
-                inputs.append((["-f", "dshow", "-audio_buffer_size", "50", "-i", f"audio={name}"], mic_volume))
+                inputs.append(
+                    (
+                        [
+                            "-f",
+                            "dshow",
+                            "-audio_buffer_size",
+                            "50",
+                            "-i",
+                            f"audio={name}",
+                        ],
+                        mic_volume,
+                    )
+                )
                 labels.append(f"microphone \"{name}\" at {mic_volume}%")
             else:
                 notes.append("No microphone was found, so it was left out.")
@@ -240,9 +297,18 @@ def audio_inputs(ffmpeg: str, mic_volume: int, system_volume: int):
 # ffmpeg command
 # ---------------------------------------------------------------------------
 
-def build_command(ffmpeg: str, output: Path, seconds: int | None, video_args: list[str], video_filters: list[str],
-                  audio: list[tuple[list[str], int]], start_us: int) -> list[str]:
-    """Video is input 0 and the audio inputs follow; each audio input gets its own volume before mixing.
+def build_command(
+    ffmpeg: str,
+    output: Path,
+    seconds: int | None,
+    video_args: list[str],
+    video_filters: list[str],
+    audio: list[tuple[list[str], int]],
+    start_us: int,
+) -> list[str]:
+    """Video is input 0 and the audio inputs follow.
+
+    Each audio input gets its own volume before mixing.
 
     ffmpeg opens the inputs one after another and normally starts each one's clock at 0, which puts
     the sound out of step with the picture and makes ffmpeg skip screen frames. So every input is
@@ -252,28 +318,67 @@ def build_command(ffmpeg: str, output: Path, seconds: int | None, video_args: li
     """
     wall_clock = ["-use_wallclock_as_timestamps", "1"]
     shift = f"{start_us}/(TB*1000000)"
-    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-copyts", *wall_clock, *video_args]
+    cmd = [
+        ffmpeg,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostats",
+        "-copyts",
+        *wall_clock,
+        *video_args,
+    ]
     chains = []
     for index, (args, volume) in enumerate(audio, start=1):
         cmd += [*wall_clock, *args]
         # Timestamps from the sample count keep the sound smooth; first_pts=0 pads every source
         # with silence back to the shared start, so they line up when mixed.
-        chains.append(f"[{index}:a]asetpts=N/SR/TB+STARTPTS-{shift},aresample={AUDIO_RATE}:async=1:first_pts=0,"
-                      f"aformat=channel_layouts=stereo,volume={volume / 100:g}")
+        chains.append(
+            f"[{index}:a]asetpts=N/SR/TB+STARTPTS-{shift},"
+            f"aresample={AUDIO_RATE}:async=1:first_pts=0,"
+            f"aformat=channel_layouts=stereo,volume={volume / 100:g}"
+        )
     if len(chains) > 1:
         chains = [f"{chain}[a{i}]" for i, chain in enumerate(chains)]
-        chains.append(f"{''.join(f'[a{i}]' for i in range(len(audio)))}"
-                      f"amix=inputs={len(audio)}:duration=longest:normalize=0")
+        chains.append(
+            f"{''.join(f'[a{i}]' for i in range(len(audio)))}"
+            f"amix=inputs={len(audio)}:duration=longest:normalize=0"
+        )
 
-    video_filter = ",".join([f"setpts=PTS-{shift}", *video_filters, "pad=ceil(iw/2)*2:ceil(ih/2)*2"])  # H.264 needs even sizes
+    video_filter = ",".join(
+        [
+            f"setpts=PTS-{shift}",
+            *video_filters,
+            "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+        ]
+    )  # H.264 needs even sizes
     cmd += ["-map", "0:v", "-vf", video_filter]
     if chains:
-        cmd += ["-filter_complex", ";".join(chains) + "[sound]", "-map", "[sound]", "-c:a", "aac", "-b:a", "160k"]
+        cmd += [
+            "-filter_complex",
+            ";".join(chains) + "[sound]",
+            "-map",
+            "[sound]",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "160k",
+        ]
     if seconds:
         cmd += ["-t", str(seconds)]
     return cmd + [
-        # zerolatency: frames leave the encoder at once, so ffmpeg doesn't hold the sound back waiting for them
-        "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", "23", "-pix_fmt", "yuv420p",
+        # zerolatency: frames leave the encoder at once, so ffmpeg doesn't
+        # hold the sound back waiting for them
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-tune",
+        "zerolatency",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
         "-movflags", "+faststart",  # index at the front, so the file plays while it downloads
         str(output),
     ]
@@ -294,7 +399,10 @@ def region_arg(value) -> dict | None:
     if value is None:
         return None
     if not isinstance(value, dict) or not all(
-            isinstance(value.get(k), int) and not isinstance(value.get(k), bool) for k in ("x", "y", "width", "height")):
+            isinstance(value.get(k), int)
+            and not isinstance(value.get(k), bool)
+            for k in ("x", "y", "width", "height")
+        ):
         raise RecorderError("region needs whole numbers for x, y, width and height.")
     if value["width"] < 16 or value["height"] < 16:
         raise RecorderError("region width and height must be at least 16 pixels.")
@@ -353,9 +461,22 @@ class Recorder:
             video_args, video_filters = video_input(ffmpeg, method, screen, region)
             audio, sources, notes, loopback = audio_inputs(ffmpeg, mic_volume, system_volume)
             log = tempfile.TemporaryFile()
-            command = build_command(ffmpeg, output, seconds, video_args, video_filters, audio, time.time_ns() // 1000)
-            process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log,
-                                       creationflags=NO_WINDOW)
+            command = build_command(
+                ffmpeg,
+                output,
+                seconds,
+                video_args,
+                video_filters,
+                audio,
+                time.time_ns() // 1000,
+            )
+            process = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=log,
+                creationflags=NO_WINDOW,
+            )
             started = time.monotonic()
             try:
                 process.wait(timeout=2)  # ffmpeg that fails to start exits right away
@@ -380,7 +501,10 @@ class Recorder:
         else:
             what = f"display {screen}"
         if region:
-            what = f"a {region['width']}x{region['height']} area at ({region['x']}, {region['y']}) of {what}"
+            what = (
+                f"a {region['width']}x{region['height']} area at "
+                f"({region['x']}, {region['y']}) of {what}"
+            )
         sound = f"with {' and '.join(sources)}" if sources else "without sound"
         until = (f"It stops after {describe(seconds)} or when stop_recording is called." if seconds
                  else "It runs until stop_recording is called.")
@@ -405,7 +529,10 @@ class Recorder:
     def status(self) -> str:
         if self.process and self.process.poll() is None:
             limit = f" (stops after {describe(self.limit)})" if self.limit else ""
-            return f"Recording to {self.output} for {describe(time.monotonic() - self.started)}{limit}."
+            return (
+                f"Recording to {self.output} for "
+                f"{describe(time.monotonic() - self.started)}{limit}."
+            )
         if self.process:  # ffmpeg stopped by itself, at the time limit
             return "Not recording. Last recording: " + self._finish()
         return self.stop()
@@ -428,46 +555,97 @@ class Recorder:
 # MCP over stdio
 # ---------------------------------------------------------------------------
 
-VOLUME_HELP = "in percent: 100 is normal, below 100 is quieter, above 100 is louder (up to {max}), 0 leaves it out."
+VOLUME_HELP = (
+    "in percent: 100 is normal, below 100 is quieter, above 100 is louder "
+    "(up to {max}), 0 leaves it out."
+)
 TOOLS = [
     {
         "name": "start_recording",
-        "description": ("Start recording the user's screen, microphone and computer sound to an MP4 file in the "
-                        "background. Only use this when the user asks for a recording; everything on screen and "
-                        "everything audible is captured. Finish with stop_recording."),
+        "description": (
+            "Start recording the user's screen, microphone and computer sound "
+            "to an MP4 file in the background. Only use this when the user asks "
+            "for a recording; everything on screen and everything audible is "
+            "captured. Finish with stop_recording."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "duration_seconds": {"type": "integer", "minimum": 1, "maximum": MAX_SECONDS,
-                                     "description": "Stop automatically after this many seconds. Leave it out to "
-                                                    "record until stop_recording is called."},
-                "mic_volume": {"type": "integer", "minimum": 0, "maximum": MAX_VOLUME,
-                               "description": "Microphone volume " + VOLUME_HELP.format(max=MAX_VOLUME) + " Default 100."},
-                "system_volume": {"type": "integer", "minimum": 0, "maximum": MAX_VOLUME,
-                                  "description": "Computer sound (what plays through the speakers) volume "
-                                                 + VOLUME_HELP.format(max=MAX_VOLUME) + " Default 100."},
+                "duration_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": MAX_SECONDS,
+                    "description": (
+                        "Stop automatically after this many seconds. Leave it out "
+                        "to record until stop_recording is called."
+                    ),
+                },
+                "mic_volume": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": MAX_VOLUME,
+                    "description": (
+                        "Microphone volume "
+                        + VOLUME_HELP.format(max=MAX_VOLUME)
+                        + " Default 100."
+                    ),
+                },
+                "system_volume": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": MAX_VOLUME,
+                    "description": (
+                        "Computer sound (what plays through the speakers) volume "
+                        + VOLUME_HELP.format(max=MAX_VOLUME)
+                        + " Default 100."
+                    ),
+                },
                 "region": {
                     "type": "object",
-                    "description": "Record only this area, in pixels from the display's top-left corner.",
-                    "properties": {"x": {"type": "integer"}, "y": {"type": "integer"},
-                                   "width": {"type": "integer", "minimum": 16}, "height": {"type": "integer", "minimum": 16}},
+                    "description": (
+                        "Record only this area, in pixels from the display's "
+                        "top-left corner."
+                    ),
+                    "properties": {
+                        "x": {"type": "integer"},
+                        "y": {"type": "integer"},
+                        "width": {"type": "integer", "minimum": 16},
+                        "height": {"type": "integer", "minimum": 16},
+                    },
                     "required": ["x", "y", "width", "height"],
                 },
-                "screen": {"type": "integer", "minimum": 0,
-                           "description": "Which display to record on Windows. Default 0, usually the main one."},
-                "output_path": {"type": "string",
-                                "description": "File name or full path ending in .mp4. Default: recording-<date>-<time>.mp4."},
+                "screen": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": (
+                        "Which display to record on Windows. Default 0, "
+                        "usually the main one."
+                    ),
+                },
+                "output_path": {
+                    "type": "string",
+                    "description": (
+                        "File name or full path ending in .mp4. "
+                        "Default: recording-<date>-<time>.mp4."
+                    ),
+                },
             },
         },
     },
     {
         "name": "stop_recording",
-        "description": "Stop the screen recording and return the saved file's path, length and size.",
+        "description": (
+            "Stop the screen recording and return the saved file's path, "
+            "length and size."
+        ),
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
         "name": "recording_status",
-        "description": "Tell whether a screen recording is running, for how long, and where it is being saved.",
+        "description": (
+            "Tell whether a screen recording is running, for how long, and "
+            "where it is being saved."
+        ),
         "inputSchema": {"type": "object", "properties": {}},
     },
 ]
@@ -480,7 +658,11 @@ def handle(recorder: Recorder, message: dict) -> dict | None:
     if method == "initialize":
         requested = params.get("protocolVersion")
         result = {
-            "protocolVersion": requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
+            "protocolVersion": (
+                requested
+                if requested in PROTOCOL_VERSIONS
+                else PROTOCOL_VERSIONS[0]
+            ),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "screen-recorder", "version": VERSION},
         }
@@ -520,7 +702,11 @@ def main() -> None:
                 continue
             try:
                 message = json.loads(line)
-                reply = handle(recorder, message) if isinstance(message, dict) else error(None, -32600, "Invalid request")
+                reply = (
+                    handle(recorder, message)
+                    if isinstance(message, dict)
+                    else error(None, -32600, "Invalid request")
+                )
             except json.JSONDecodeError:
                 reply = error(None, -32700, "Parse error")
             if reply:
