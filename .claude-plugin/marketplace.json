@@ -16,6 +16,18 @@
         "ffmpeg",
         "video"
       ]
+    },
+    {
+      "name": "usb-imager",
+      "source": "./plugins/usb-imager",
+      "description": "Save and restore whole USB disk images on Windows and Linux, including disks with multiple partitions and EFI System Partitions.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "tags": [
+        "usb",
+        "disk-image",
+        "backup"
+      ]
     }
   ]
 }

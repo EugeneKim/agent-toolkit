@@ -5,6 +5,7 @@ collection of AI agent plugins, MCP servers, and reusable skills. They install i
 | Plugin | What it does |
 |---|---|
 | [screen-recorder](plugins/screen-recorder) | Records your screen, microphone and computer sound to MP4 with ffmpeg |
+| [usb-imager](plugins/usb-imager) | Saves and restores whole USB disk images on Windows and Linux |
 
 Each plugin's README lists what it needs, for example ffmpeg and uv for the screen recorder.
 
