@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "usb-imager",
+  "version": "0.1.0",
+  "description": "Save and restore whole USB disk images on Windows and Linux, including disks with multiple partitions and EFI System Partitions.",
+  "author": {
+    "name": "Eugene Kim"
+  },
+  "license": "MIT",
+  "keywords": [
+    "usb",
+    "disk-image",
+    "backup",
+    "mcp"
+  ]
+}
