@@ -7,7 +7,7 @@ collection of AI agent plugins, MCP servers, and reusable skills. They install i
 | [screen-recorder](plugins/screen-recorder) | Records your screen, microphone and computer sound to MP4 with ffmpeg |
 | [usb-imager](plugins/usb-imager) | Saves and restores whole USB disk images on Windows and Linux |
 
-Each plugin's README lists what it needs, for example ffmpeg and uv for the screen recorder.
+Each plugin's README lists its requirements.
 
 ## Install
 
@@ -16,6 +16,7 @@ Each plugin's README lists what it needs, for example ffmpeg and uv for the scre
 ```
 /plugin marketplace add eugenekim/agent-toolkit
 /plugin install screen-recorder@agent-toolkit
+/plugin install usb-imager@agent-toolkit
 ```
 
 ### GitHub Copilot CLI
@@ -23,6 +24,7 @@ Each plugin's README lists what it needs, for example ffmpeg and uv for the scre
 ```
 copilot plugin marketplace add eugenekim/agent-toolkit
 copilot plugin install screen-recorder@agent-toolkit
+copilot plugin install usb-imager@agent-toolkit
 ```
 
 ### Other agents
